@@ -1450,6 +1450,7 @@ class APIHandler(BaseHTTPRequestHandler):
         tokens = []
         token_logprobs = []
         top_tokens = []
+        emitted = 0  # tokens already emitted with logprobs in the stream
 
         try:
             for gen in response:
@@ -1483,11 +1484,15 @@ class APIHandler(BaseHTTPRequestHandler):
                     resp = self.generate_response(
                         text,
                         None,
+                        token_logprobs=token_logprobs[emitted:],
+                        top_tokens=top_tokens[emitted:],
+                        tokens=tokens[emitted:],
                         tool_calls=tool_formatter(tool_calls),
                         reasoning_text=reasoning_text,
                     )
                     self.wfile.write(f"data: {json.dumps(resp)}\n\n".encode())
                     self.wfile.flush()
+                    emitted = len(tokens)
                     reasoning_text = ""
                     text = ""
                     tool_calls = []
@@ -1508,11 +1513,15 @@ class APIHandler(BaseHTTPRequestHandler):
                 resp = self.generate_response(
                     text,
                     finish_reason,
+                    token_logprobs=token_logprobs[emitted:],
+                    top_tokens=top_tokens[emitted:],
+                    tokens=tokens[emitted:],
                     tool_calls=tool_formatter(tool_calls),
                     reasoning_text=reasoning_text,
                 )
                 self.wfile.write(f"data: {json.dumps(resp)}\n\n".encode())
                 self.wfile.flush()
+                emitted = len(tokens)
                 if (
                     self.stream_options is not None
                     and self.stream_options["include_usage"]
